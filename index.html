@@ -103,10 +103,12 @@
   .ytools .yy{font-family:var(--mono);font-size:16px;min-width:52px;text-align:center}
   .scroll{overflow-x:auto}
   .yg{min-width:960px;display:flex;flex-direction:column;gap:2px}
-  .row{display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:center}
-  .rlab{font-size:11px;font-weight:600;display:flex;justify-content:space-between;padding-right:6px}
+  .row{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center}
+  .rlab{font-size:11px;font-weight:600;display:flex;justify-content:space-between;
+    gap:8px;white-space:nowrap;padding-right:6px}
   .rlab small{font-family:var(--mono);font-size:9px;font-weight:400;color:var(--ink-3)}
   .wks{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+  .wks4{grid-template-columns:repeat(4,1fr)}
   .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
   .d{height:17px;display:grid;place-items:center;font-family:var(--mono);font-size:9px;
     color:var(--ink-2);border-radius:50%}
@@ -117,6 +119,21 @@
   .d.today{background:var(--ink);color:#fff;font-weight:700}
   .d.sel{background:var(--accent);color:#fff;font-weight:700}
   .d.extra{box-shadow:inset 0 -2px 0 var(--accent)}
+  .xl{grid-column:1/-1;display:flex;align-items:center;gap:22px;min-height:17px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--accent)}
+  .xl button{display:inline-flex;align-items:center;gap:6px}
+  .xl button::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent)}
+  .xl button.on{color:var(--ink)}
+  .xl button.on::before{background:var(--ink)}
+  .xl button.sel{text-decoration:underline;text-underline-offset:3px}
+  .new .yhead b,.new .ytools .nav{color:var(--accent-2)}
+  .new .d.h{color:var(--accent)}
+  .new .d.we{color:var(--accent-2);opacity:.6}
+  .new .d.h:hover{background:var(--wash-2)}
+  .new .d.today{background:var(--accent);color:#fff}
+  .new .d.sel{background:var(--ink);color:#fff}
+  .new .d.today.sel{background:var(--ink);color:#fff}
 
   @media(max-width:960px){
     .top{padding:20px 20px 14px}
@@ -170,6 +187,19 @@
         <div class="dow"><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div><div>Su</div></div>
         <div class="grid" id="newGrid"></div>
       </div>
+    </div>
+
+    <div class="year" aria-label="Full universal year">
+      <div class="yhead">
+        <b>Full year · Universal</b>
+        <div class="ytools"><div class="nav">
+          <button id="uPrev" aria-label="Previous universal year">‹</button>
+          <span class="yy tnum" id="uLabel"></span>
+          <button id="uNext" aria-label="Next universal year">›</button>
+          <button id="uNow" class="now">Now</button>
+        </div></div>
+      </div>
+      <div class="scroll"><div class="yg" id="uGrid"></div></div>
     </div>
   </section>
 
@@ -295,6 +325,7 @@
     old:{y:n0.getFullYear(),m:n0.getMonth()},
     uni:{uy:gregToU(n0.getFullYear(),n0.getMonth(),n0.getDate()).uy,m:1},
     year:n0.getFullYear(),
+    uniYear:gregToU(n0.getFullYear(),n0.getMonth(),n0.getDate()).uy,
     sel:null,
     key:''
   };
@@ -423,6 +454,56 @@
     });
   }
 
+  function renderUniYear(){
+    const uy=state.uniYear, info=uInfo(uy);
+    $('uLabel').textContent=`U-${uy}${info.leap?' · leap':''}`;
+    const root=$('uGrid'); root.replaceChildren();
+    const row=()=>{
+      const r=el('div','row'), w=el('div','wks wks4'); r.append(el('div','rlab'),w); root.appendChild(r);
+      return w;
+    };
+    const head=row();
+    for(let k=0;k<4;k++){
+      const wk=el('div','wk');
+      WD.forEach(l=>wk.appendChild(el('div','d hd',l)));
+      head.appendChild(wk);
+    }
+    const xrow=row();
+    xrow.parentNode.querySelector('.rlab').appendChild(el('span','','Extra'));
+    const xl=el('div','xl');
+    const extras=[{doy:1,name:'NY Day'}];
+    if(info.leap) extras.push({doy:OL,name:'Olympic Day'});
+    extras.forEach(x=>{
+      const g=uToGreg(uy,x.doy);
+      const b=el('button',(now.uy===uy&&now.udoy===x.doy?'on ':'')+
+        (isSel(g.y,g.m,g.d)?'sel':''),`${x.name} · ${md(g.y,g.m,g.d)}`,
+        `${x.name} · day ${pad(x.doy,3)} · ${md(g.y,g.m,g.d)} ${g.y}`);
+      b.type='button';
+      b.addEventListener('click',()=>select(g.y,g.m,g.d));
+      xl.appendChild(b);
+    });
+    xrow.appendChild(xl);
+    UM.forEach((name,m)=>{
+      const start=firstDoy(info,m+1);
+      const wks=row();
+      const lab=wks.parentNode.querySelector('.rlab');
+      lab.appendChild(el('span','',name));
+      lab.appendChild(el('small','',`28d`));
+      for(let k=0;k<4;k++){
+        const wk=el('div','wk');
+        for(let wd=0;wd<7;wd++){
+          const dom=k*7+wd+1;
+          const doy=start+dom-1, c=uToGreg(uy,doy);
+          const cls=['d','h',wd>=5?'we':'',isToday(c.y,c.m,c.d)?'today':'',isSel(c.y,c.m,c.d)?'sel':''].join(' ');
+          const cell=el('div',cls,dom,`${name}, ${ord(dom)} · day ${pad(doy,3)} · ${md(c.y,c.m,c.d)} ${c.y}`);
+          cell.addEventListener('click',()=>select(c.y,c.m,c.d));
+          wk.appendChild(cell);
+        }
+        wks.appendChild(wk);
+      }
+    });
+  }
+
   function renderClocks(){
     const d=new Date(), s=d.getHours()*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000;
     const ct=s/864; // 100 centiterrae per nychtemeron
@@ -441,8 +522,10 @@
       state.old={y,m};
       state.uni={uy:r.uy,m:u.kind==='m'?u.month:(u.kind==='ny'?1:8)};
       state.year=y;
+      state.uniYear=r.uy;
     }
-    renderMain(); renderOldMonth(); renderNewMonth(); renderIns(); renderYear(); renderClocks();
+    renderMain(); renderOldMonth(); renderNewMonth(); renderIns();
+    renderYear(); renderUniYear(); renderClocks();
   }
 
   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Local';
@@ -466,6 +549,10 @@
   $('yPrev').onclick=()=>{state.follow=false;state.year--;renderYear();};
   $('yNext').onclick=()=>{state.follow=false;state.year++;renderYear();};
   $('yNow').onclick=()=>{state.follow=true;renderAll();};
+
+  $('uPrev').onclick=()=>{state.follow=false;state.uniYear--;renderUniYear();};
+  $('uNext').onclick=()=>{state.follow=false;state.uniYear++;renderUniYear();};
+  $('uNow').onclick=()=>{state.follow=true;renderAll();};
   $('insClose').onclick=()=>{state.sel=null;renderAll();};
 
   renderAll();
@@ -476,6 +563,5 @@
   },80);
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a733b1ef7d5782a6',t:'MTc5ODgyOTI3Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a733b1ef7d5782a6',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
