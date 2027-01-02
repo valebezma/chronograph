@@ -42,8 +42,14 @@
     letter-spacing:-.045em;display:flex;flex-wrap:wrap;align-items:baseline;gap:.12em}
   .big .ord{font-weight:300;color:var(--ink-2)}
   .new .big .ord{color:var(--accent-2)}
+  .info{display:inline-grid;place-items:center;width:14px;height:14px;margin-left:6px;
+    border:1px solid currentColor;border-radius:50%;font-size:9px;font-style:normal;
+    line-height:1;vertical-align:super;cursor:help}
   .clock{font-family:var(--mono);font-weight:400;font-size:clamp(44px,5.2vw,84px);
     line-height:1;letter-spacing:-.065em;display:flex;align-items:baseline;gap:10px}
+  .big.yr{font-size:clamp(54px,6vw,88px)}
+  .big.dt{font-size:clamp(36px,4vw,64px)}
+  .clock.tm{font-size:clamp(26px,3vw,46px)}
   .u{font-size:clamp(12px,1.1vw,15px);letter-spacing:0;color:var(--ink-3)}
   .new .u{color:var(--accent-2)}
   .bar{height:2px;background:var(--line);margin-top:22px;position:relative}
@@ -119,6 +125,8 @@
   .d.today{background:var(--ink);color:#fff;font-weight:700}
   .d.sel{background:var(--accent);color:#fff;font-weight:700}
   .d.extra{box-shadow:inset 0 -2px 0 var(--accent)}
+  .d.sol{box-shadow:inset 0 -2px 0 var(--accent)}
+  .d.eqx{box-shadow:inset 0 -2px 0 var(--ink)}
   .xl{grid-column:1/-1;display:flex;align-items:center;gap:22px;min-height:17px;
     font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;
     color:var(--accent)}
@@ -152,7 +160,6 @@
 <div class="wrap">
   <header class="top">
     <div class="mark"><i></i>CHRONOGRAPH</div>
-    <div class="top-r"><span id="zone"></span><i class="dot"></i></div>
   </header>
 
   <div class="ins" id="ins" hidden>
@@ -161,17 +168,23 @@
   </div>
 
   <!-- NEW SYSTEM -->
-  <section class="band new" aria-label="Universal calendar and centiterrae time">
-    <div class="sys"><b>02 · Universal</b><span id="newYear"></span></div>
+  <section class="band new" aria-label="Universal calendar and ora time">
+    <div class="sys"><b>02 · Universal</b></div>
     <div class="body">
       <div class="main">
         <div>
-          <div class="lab">Today</div>
-          <div class="big" id="newBig"></div>
+          <div class="lab">Year</div>
+          <div class="big yr" id="newYearBig"></div>
+          <div class="bar"><i id="newYearBar"></i></div>
         </div>
         <div>
-          <div class="lab">Time · centiterrae</div>
-          <div class="clock tnum"><span id="newClock"></span><span class="u">/ 100</span></div>
+          <div class="lab">Today</div>
+          <div class="big dt" id="newBig"></div>
+          <div class="bar"><i id="newDayBar"></i></div>
+        </div>
+        <div>
+          <div class="lab">Time · ora</div>
+          <div class="clock tm tnum"><span id="newClock"></span><span class="u">/ 100</span></div>
           <div class="bar"><i id="newBar"></i></div>
         </div>
       </div>
@@ -195,6 +208,7 @@
         <div class="ytools"><div class="nav">
           <button id="uPrev" aria-label="Previous universal year">‹</button>
           <span class="yy tnum" id="uLabel"></span>
+          <span class="info" id="uYearInfo" aria-hidden="true">i</span>
           <button id="uNext" aria-label="Next universal year">›</button>
           <button id="uNow" class="now">Now</button>
         </div></div>
@@ -205,16 +219,22 @@
 
   <!-- OLD SYSTEM -->
   <section class="band old" aria-label="Gregorian calendar, local time and full year">
-    <div class="sys"><b>01 · Gregorian</b><span id="oldYear"></span></div>
+    <div class="sys"><b>01 · Gregorian</b><span id="zone"></span></div>
     <div class="body">
       <div class="main">
         <div>
+          <div class="lab">Year</div>
+          <div class="big yr" id="oldYearBig"></div>
+          <div class="bar"><i id="oldYearBar"></i></div>
+        </div>
+        <div>
           <div class="lab">Today</div>
-          <div class="big" id="oldBig"></div>
+          <div class="big dt" id="oldBig"></div>
+          <div class="bar"><i id="oldDayBar"></i></div>
         </div>
         <div>
           <div class="lab">Time</div>
-          <div class="clock tnum" id="oldClock"></div>
+          <div class="clock tm tnum" id="oldClock"></div>
           <div class="bar"><i id="oldBar"></i></div>
         </div>
       </div>
@@ -253,9 +273,9 @@
   const DAY = 86400000, J1970 = 2440587.5;
   const OM = ['January','February','March','April','May','June','July','August',
               'September','October','November','December'];
-  const UM = ['Prima Luna','Secunda Luna','Tertia Luna','Quarta Luna','Quinta Luna',
-              'Sexta Luna','Septima Luna','Octava Luna','Nona Luna','Decima Luna',
-              'Undecima Luna','Duodecima Luna','Tredecima Luna'];
+  const UM = ['Primember','Duember','Triember','Quartember','Quintember',
+              'Sextember','September','October','November','December',
+              'Undecember','Duodecember','Tredecember'];
   const WD = ['Mo','Tu','We','Th','Fr','Sa','Su'];
   const OL = 198;
   const pad = (n,w=2) => String(n).padStart(w,'0');
@@ -263,7 +283,7 @@
   const gregDoy = (y,m,d) => Math.round((Date.UTC(y,m,d)-Date.UTC(y,0,1))/DAY)+1;
   const md = (y,m,d) => `${d} ${OM[m].slice(0,3)}`;
 
-  // December solstice (shortest day) from apparent solar longitude = 270°
+  // Winter solstice (shortest day) from apparent solar longitude = 270°
   const rad = Math.PI/180;
   const mod360 = x => ((x%360)+360)%360;
   function sunLon(jd){
@@ -284,6 +304,29 @@
     }
     const dt=new Date(((lo+hi)/2-J1970)*DAY);
     return cache[gy]={y:dt.getFullYear(),m:dt.getMonth(),d:dt.getDate()};
+  }
+  // Equinoxes/summer solstice likewise, from apparent solar longitude
+  // 0°/90°/180°, by bisection over a window that brackets the event.
+  const seasonCache={};
+  function seasonDay(gy,lon,m0,dLo,dHi){
+    const key=gy+'-'+lon;
+    if(seasonCache[key]) return seasonCache[key];
+    let lo=Date.UTC(gy,m0,dLo)/DAY+J1970, hi=Date.UTC(gy,m0,dHi)/DAY+J1970;
+    for(let i=0;i<50;i++){
+      const mid=(lo+hi)/2, d=mod360(sunLon(mid)-lon);
+      if(d>180) lo=mid; else hi=mid;
+    }
+    const dt=new Date(((lo+hi)/2-J1970)*DAY);
+    return seasonCache[key]={y:dt.getFullYear(),m:dt.getMonth(),d:dt.getDate()};
+  }
+  function seasonOf(y,m,d){
+    const ev=[
+      ['Spring equinox','eqx',seasonDay(y,0,2,18,22)],
+      ['Summer solstice','sol',seasonDay(y,90,5,19,23)],
+      ['Autumn equinox','eqx',seasonDay(y,180,8,20,26)],
+      ['Winter solstice','sol',solstice(y)]];
+    for(const [name,cls,p] of ev) if(p.y===y&&p.m===m&&p.d===d) return {name,cls};
+    return null;
   }
   const utcOf = p => Date.UTC(p.y,p.m,p.d);
   function uInfo(uy){
@@ -317,6 +360,15 @@
     if(u.kind==='olympic') return 'Olympic Day';
     return `${UM[u.month-1]}, ${ord(u.dom)}`;
   };
+  // Universal years count from the EDVAC draft (1945), the first published
+  // stored-program computer design: Computatrum (CT) after, Pre-Computatrum
+  // (PCT) before. 0 CT is 1945, 82 CT is 2027.
+  const UEPOCH = 1945;
+  const uYearLabel = uy => {
+    const n = uy-UEPOCH;
+    return n<0 ? `${-n} PCT` : `${n} CT`;
+  };
+  const U_YEAR_TIP = "Universal year counts from the First Draft of a Report on the EDVAC (30 June 1945), the first published stored-program computer design.\nCT = Computatrum (Latin: computing machine) — Anno Computatri, 'in the year of the computing machine'; 0 CT is 1945, 82 CT is 2027.\nPCT = Pre-Computatrum — ante Computatrum, 'before the computing machine'.\nOnly the numbering changed — Universal years still run winter solstice to winter solstice.";
 
   const $=id=>document.getElementById(id);
   const n0=new Date();
@@ -353,10 +405,12 @@
 
   function renderMain(){
     const {y,m,d,uy,u}=now;
-    $('oldYear').textContent=y;
+    $('oldYearBig').textContent=`${y} AD`;
     $('oldBig').replaceChildren(document.createTextNode(`${OM[m]}, `),
       el('span','ord',ord(d)));
-    $('newYear').textContent=`U-${uy}`;
+    const yrSpan=el('span','',uYearLabel(uy),U_YEAR_TIP);
+    yrSpan.appendChild(el('span','info','i'));
+    $('newYearBig').replaceChildren(yrSpan);
     if(u.kind==='m'){
       $('newBig').replaceChildren(document.createTextNode(`${UM[u.month-1]}, `),
         el('span','ord',ord(u.dom)));
@@ -411,40 +465,67 @@
     if(!state.sel){e.hidden=true;return;}
     const {y,m,d}=state.sel, r=gregToU(y,m,d);
     e.hidden=false;
-    $('insOld').textContent=`${OM[m]}, ${ord(d)} ${y}`;
-    $('insNew').textContent=`${uDateLabel(r.uy,r.doy)} · U-${r.uy}`;
+    $('insOld').textContent=`${OM[m]}, ${ord(d)} ${y} AD`;
+    $('insNew').textContent=`${uDateLabel(r.uy,r.doy)} · ${uYearLabel(r.uy)}`;
   }
 
   function renderYear(){
     const y=state.year, gLen=(Date.UTC(y+1,0,1)-Date.UTC(y,0,1))/DAY;
-    $('yLabel').textContent=`${y}${gLen===366?' · leap':''}`;
+    $('yLabel').textContent=`${y} AD${gLen===366?' · leap':''}`;
     const root=$('yGrid'); root.replaceChildren();
     const row=()=>{
       const r=el('div','row'), w=el('div','wks'); r.append(el('div','rlab'),w); root.appendChild(r);
       return w;
     };
-    const head=row();
-    for(let k=0;k<6;k++){
-      const wk=el('div','wk');
-      WD.forEach(l=>wk.appendChild(el('div','d hd',l)));
-      head.appendChild(wk);
-    }
-    OM.forEach((name,m)=>{
+    // Precompute each month's geometry so fully-empty trailing weeks
+    // (empty day columns) can be dropped instead of rendered blank.
+    const months=OM.map((name,m)=>{
       const off=(new Date(Date.UTC(y,m,1)).getUTCDay()+6)%7;
       const n=Date.UTC(y,m+1,0)/DAY-Date.UTC(y,m,1)/DAY+1;
+      return {name,m,off,n,weeks:Math.ceil((off+n)/7)};
+    });
+    const maxWeeks=Math.max(...months.map(x=>x.weeks));
+    // Which day columns (week k, weekday wd) contain any day in this year?
+    // Globally empty columns (e.g. 6th-week Wed–Sun) are dropped entirely —
+    // header labels and day cells alike. Other columns keep blank cells
+    // where a given month has no day, so weekdays stay aligned.
+    const hasDay=Array.from({length:maxWeeks},()=>Array(7).fill(false));
+    months.forEach(({off,n,weeks})=>{
+      for(let k=0;k<weeks;k++) for(let wd=0;wd<7;wd++){
+        const d=k*7+wd-off+1;
+        if(d>=1&&d<=n) hasDay[k][wd]=true;
+      }
+    });
+    const weekCols=hasDay.map(r=>r.filter(Boolean).length);
+    // Size the week tracks by their remaining day columns (e.g. 7fr×5 + 2fr
+    // for the truncated 6th week). Without this, the CSS repeat(6,1fr) still
+    // reserves a full-width track for week 6 — i.e. the empty columns' space.
+    const wksCols=weekCols.map(c=>`${c}fr`).join(' ');
+    const head=row();
+    head.style.gridTemplateColumns=wksCols;
+    for(let k=0;k<maxWeeks;k++){
+      const wk=el('div','wk');
+      wk.style.gridTemplateColumns=`repeat(${weekCols[k]},1fr)`;
+      for(let wd=0;wd<7;wd++) if(hasDay[k][wd]) wk.appendChild(el('div','d hd',WD[wd]));
+      head.appendChild(wk);
+    }
+    months.forEach(({name,m,off,n,weeks})=>{
       const wks=row();
+      wks.style.gridTemplateColumns=wksCols;
       const lab=wks.parentNode.querySelector('.rlab');
       lab.appendChild(el('span','',name));
-      lab.appendChild(el('small','',`${n}d`));
-      for(let k=0;k<6;k++){
+      for(let k=0;k<weeks;k++){
         const wk=el('div','wk');
+        wk.style.gridTemplateColumns=`repeat(${weekCols[k]},1fr)`;
         for(let wd=0;wd<7;wd++){
+          if(!hasDay[k][wd]) continue;
           const d=k*7+wd-off+1;
           if(d>=1&&d<=n){
             const r=gregToU(y,m,d);
+            const sea=seasonOf(y,m,d);
             const cls=['d','h',wd>=5?'we':'',isToday(y,m,d)?'today':'',isSel(y,m,d)?'sel':'',
-              r.doy===1||(uInfo(r.uy).leap&&r.doy===OL)?'extra':''].join(' ');
-            const c=el('div',cls,d,`${md(y,m,d)} ${y} · ${uDateLabel(r.uy,r.doy)}`);
+              r.doy===1||(uInfo(r.uy).leap&&r.doy===OL)?'extra':'',sea?sea.cls:''].join(' ');
+            const c=el('div',cls,d,`${md(y,m,d)} ${y} · ${uDateLabel(r.uy,r.doy)}${sea?' · '+sea.name:''}`);
             c.addEventListener('click',()=>select(y,m,d));
             wk.appendChild(c);
           } else wk.appendChild(el('div','d'+(wd>=5?' we':'')));
@@ -456,7 +537,9 @@
 
   function renderUniYear(){
     const uy=state.uniYear, info=uInfo(uy);
-    $('uLabel').textContent=`U-${uy}${info.leap?' · leap':''}`;
+    $('uLabel').textContent=`${uYearLabel(uy)}${info.leap?' · leap':''}`;
+    $('uLabel').title=U_YEAR_TIP;
+    $('uYearInfo').title=U_YEAR_TIP;
     const root=$('uGrid'); root.replaceChildren();
     const row=()=>{
       const r=el('div','row'), w=el('div','wks wks4'); r.append(el('div','rlab'),w); root.appendChild(r);
@@ -477,7 +560,7 @@
       const g=uToGreg(uy,x.doy);
       const b=el('button',(now.uy===uy&&now.udoy===x.doy?'on ':'')+
         (isSel(g.y,g.m,g.d)?'sel':''),`${x.name} · ${md(g.y,g.m,g.d)}`,
-        `${x.name} · day ${pad(x.doy,3)} · ${md(g.y,g.m,g.d)} ${g.y}`);
+        `${x.name} · day ${pad(x.doy,3)} · ${md(g.y,g.m,g.d)} ${g.y}${x.doy===1?' · Winter solstice':''}`);
       b.type='button';
       b.addEventListener('click',()=>select(g.y,g.m,g.d));
       xl.appendChild(b);
@@ -488,14 +571,14 @@
       const wks=row();
       const lab=wks.parentNode.querySelector('.rlab');
       lab.appendChild(el('span','',name));
-      lab.appendChild(el('small','',`28d`));
       for(let k=0;k<4;k++){
         const wk=el('div','wk');
         for(let wd=0;wd<7;wd++){
           const dom=k*7+wd+1;
           const doy=start+dom-1, c=uToGreg(uy,doy);
-          const cls=['d','h',wd>=5?'we':'',isToday(c.y,c.m,c.d)?'today':'',isSel(c.y,c.m,c.d)?'sel':''].join(' ');
-          const cell=el('div',cls,dom,`${name}, ${ord(dom)} · day ${pad(doy,3)} · ${md(c.y,c.m,c.d)} ${c.y}`);
+          const sea=seasonOf(c.y,c.m,c.d);
+          const cls=['d','h',wd>=5?'we':'',isToday(c.y,c.m,c.d)?'today':'',isSel(c.y,c.m,c.d)?'sel':'',sea?sea.cls:''].join(' ');
+          const cell=el('div',cls,dom,`${name}, ${ord(dom)} · day ${pad(doy,3)} · ${md(c.y,c.m,c.d)} ${c.y}${sea?' · '+sea.name:''}`);
           cell.addEventListener('click',()=>select(c.y,c.m,c.d));
           wk.appendChild(cell);
         }
@@ -506,11 +589,16 @@
 
   function renderClocks(){
     const d=new Date(), s=d.getHours()*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000;
-    const ct=s/864; // 100 centiterrae per nychtemeron
+    const ct=s/864; // 100 ora per nychthemeron; fractional part in centiora
     $('oldClock').textContent=`${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(Math.floor(s%60))}`;
     $('newClock').textContent=ct.toFixed(2).padStart(5,'0');
-    $('oldBar').style.width=(s/86400*100).toFixed(3)+'%';
-    $('newBar').style.width=ct.toFixed(3)+'%';
+    $('oldBar').style.width=((s%3600)/3600*100).toFixed(3)+'%';
+    $('newBar').style.width=((ct%1)*100).toFixed(3)+'%';
+    $('oldDayBar').style.width=(s/86400*100).toFixed(3)+'%';
+    $('newDayBar').style.width=ct.toFixed(3)+'%';
+    const ys=new Date(d.getFullYear(),0,1), ye=new Date(d.getFullYear()+1,0,1);
+    $('oldYearBar').style.width=((d-ys)/(ye-ys)*100).toFixed(4)+'%';
+    $('newYearBar').style.width=(((now.udoy-1)+s/86400)/uInfo(now.uy).len*100).toFixed(4)+'%';
   }
 
   function renderAll(){
